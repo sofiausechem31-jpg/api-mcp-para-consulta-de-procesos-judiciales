@@ -177,6 +177,47 @@ async def rama_sujetos_proceso(id_proceso: int, pagina: int = 1) -> Any:
     return await _get(RAMA_BASE, f"Proceso/Sujetos/{id_proceso}", {"pagina": pagina})
 
 
+def _app_http():
+    """App ASGI (streamable-http) protegida con token Bearer y /health."""
+    from starlette.responses import JSONResponse, PlainTextResponse
+    from starlette.routing import Route
+
+    token = os.getenv("MCP_AUTH_TOKEN", "")
+    if not token:
+        raise SystemExit("Define MCP_AUTH_TOKEN para exponer el servidor por HTTP.")
+    app = mcp.streamable_http_app()
+    app.router.routes.insert(0, Route("/health", lambda r: PlainTextResponse("ok")))
+
+    import hmac
+
+    from starlette.middleware.base import BaseHTTPMiddleware
+
+    class Auth(BaseHTTPMiddleware):
+        async def dispatch(self, request, call_next):
+            if request.url.path == "/health":
+                return await call_next(request)
+            sent = request.headers.get("authorization", "")
+            alt = request.query_params.get("token", "")
+            if not (
+                hmac.compare_digest(sent, f"Bearer {token}")
+                or hmac.compare_digest(alt, token)
+            ):
+                return JSONResponse({"error": "unauthorized"}, status_code=401)
+            return await call_next(request)
+
+    app.add_middleware(Auth)
+    return app
+
+
 if __name__ == "__main__":
     transport = os.getenv("MCP_TRANSPORT", "stdio")
-    mcp.run(transport=transport)  # "stdio" | "streamable-http" | "sse"
+    if transport == "streamable-http":
+        import uvicorn
+
+        uvicorn.run(
+            _app_http(),
+            host=os.getenv("HOST", "0.0.0.0"),
+            port=int(os.getenv("PORT", "8000")),
+        )
+    else:
+        mcp.run(transport=transport)

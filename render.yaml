@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: mcp-procesos-judiciales
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: MCP_AUTH_TOKEN
+        generateValue: true

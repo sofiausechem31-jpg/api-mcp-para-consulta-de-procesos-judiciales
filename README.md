@@ -25,13 +25,24 @@ Claude Desktop (`claude_desktop_config.json`):
 
     {"mcpServers": {"procesos": {"command": "/RUTA/.venv/bin/python", "args": ["/RUTA/server.py"]}}}
 
-## Uso remoto (conector personalizado en claude.ai)
+## Despliegue en la nube
 
-    MCP_TRANSPORT=streamable-http HOST=0.0.0.0 PORT=8000 .venv/bin/python server.py
+El servidor HTTP exige `MCP_AUTH_TOKEN` (token Bearer) y expone `/health` sin autenticación.
 
-Expón `https://TU-DOMINIO/mcp` detrás de HTTPS y agrégalo en Configuración > Conectores.
-Antes de publicarlo, protégelo con autenticación (proxy inverso con token): los datos son públicos
-pero no conviene dejar el servicio abierto.
+**Render (Blueprint):** en render.com, New > Blueprint, elige este repositorio. `render.yaml` crea el servicio
+con un `MCP_AUTH_TOKEN` generado; cópialo desde Environment.
+
+**Cualquier proveedor con Docker (Fly.io, Railway, Cloud Run, VPS):**
+
+    docker build -t mcp-procesos .
+    docker run -p 8000:8000 -e MCP_AUTH_TOKEN=UN_TOKEN_LARGO mcp-procesos
+
+Endpoint MCP: `https://TU-SERVICIO/mcp`. En claude.ai: Configuración > Conectores > Agregar conector
+personalizado, URL `https://TU-SERVICIO/mcp?token=UN_TOKEN_LARGO` (o cabecera `Authorization: Bearer ...`
+en clientes que la soporten).
+
+Elige una región/proveedor desde donde el puerto 448 de la Rama sea alcanzable; algunos portales
+rechazan IPs de fuera de Colombia.
 
 ## Notas
 
